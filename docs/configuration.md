@@ -28,17 +28,29 @@ The context provides project root, invocation cwd, run and checkpoint paths, `co
 
 ## Source hash
 
-Every run records one hash over the path and content of all files Git would track in the project directory:
+Every run records one hash over the project-relative path and content of all files Git would track in the project directory:
 
 - Tracked files and untracked files that are not ignored by `.gitignore`.
-- The run collection is excluded, so records never feed back into their own identity.
+- The run collection and `.git` are excluded, so records never feed back into their own identity.
+- Paths are relative to the project root. Two identical trees at different absolute locations hash the same.
 - Files larger than 10 MiB are skipped and reported as a warning. They do not stop the run and are not recorded in the hash.
+- Symbolic links are skipped and reported as a warning. Neither the link nor its target is hashed.
+- Submodule directories are skipped and reported as a warning. Their contents are not hashed.
 - The experiment file is excluded. Its parsed content is part of the configuration identity, so a formatting-only edit does not look like a source change.
 
-The hash is computed before launch and checked again after the child exits. The record stores the result; it does not store a file list, archive, or patch.
+The hash is computed before launch and checked again after the child exits. `record.json` stores the hash, the relative paths that entered it (`source_files`), and every skipped path with its reason (`source_skipped`). It stores no contents, archive, or patch.
 
 ## Experiment identity
 
-An experiment's effective configuration includes business and slot parameters, command or launcher selection, normalized locations, input identities, the source, and captured environment values. Configuration identity omits the main configuration's path, the run collection path, the metrics path, and process timing.
+One configuration file owns one experiment output. The file's project-relative location is part of the configuration identity, so two different configuration files are two different experiments even when their content is identical. Duplicate checks compare only records that belong to the same configuration file.
 
-A run is refused as a duplicate when both the configuration identity and the source hash match an existing record. Any source change produces a new run, which is the normal ablation workflow. `--force` creates a new run even when both match.
+An experiment's effective configuration also includes business and slot parameters, command or launcher selection, normalized locations, input identities, the source, and captured environment values. Configuration identity omits the run collection path, the metrics path, and process timing.
+
+Within one configuration file:
+
+| Change since the existing record | Result |
+| --- | --- |
+| nothing changed | refused as duplicate; `--force` reruns |
+| source changed | refused; if the change is a bug fix, `--overwrite RUN_ID` replaces the wrong result, otherwise `--force` starts a new run |
+| configuration changed | refused; create a new configuration file instead of editing this one, or use `--force` deliberately |
+| both changed | refused; create a new configuration file, or use `--force`; `--overwrite` requires an unchanged configuration |

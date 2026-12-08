@@ -15,11 +15,12 @@ from pathlib import Path
 from slotrun.store import classify_run, collection_lock, create_preparing, read_records
 root = Path(sys.argv[1])
 identity = dict(zip(("config_sha256", "source_sha256"), ("a"*64, "b"*64)))
+experiment = {"relative": "experiment.yaml"}
 with collection_lock(root):
-    if classify_run(read_records(root), identity)["kind"] != "new":
+    if classify_run(read_records(root), identity, experiment)["kind"] != "new":
         raise SystemExit(3)
     time.sleep(.1)
-    create_preparing({"runs_dir": root}, identity, None, {"pid": 1})
+    create_preparing({"runs_dir": root}, identity, None, {"pid": 1}, experiment_file=experiment)
 """
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
     processes = [subprocess.Popen([sys.executable, "-c", script, str(root)], env=env)

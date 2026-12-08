@@ -26,30 +26,71 @@ assert Path(os.environ["SLOTRUN_CKPT_DIR"]).is_dir()
     return path
 
 
-def test_duplicate_is_blocked_and_source_change_is_new(project, capsys):
+def test_same_config_file_changes_require_force(project, capsys):
     path = experiment(project)
     assert run_experiment(path, cwd=project) == 0
     assert run_experiment(path, cwd=project) == 3
-    assert "--force" in capsys.readouterr().err
-    assert run_experiment(path, cwd=project, force=True) == 0
+    assert "Duplicate" in capsys.readouterr().err
+
     (project / "main.py").open("a").write("# changed\n")
-    assert run_experiment(path, cwd=project) == 0
-    assert (project / "sentinel").read_text().splitlines() == ["started"] * 3
+    assert run_experiment(path, cwd=project) == 3
+    err = capsys.readouterr().err
+    assert "Source changed" in err and "--overwrite" in err
+    assert run_experiment(path, cwd=project, force=True) == 0
+
+    path.write_text(json.dumps({"version": 1, "command": [sys.executable, "main.py"],
+                                "params": {"seed": 2}}))
+    assert run_experiment(path, cwd=project) == 3
+    err = capsys.readouterr().err
+    assert "Configuration file" in err and "Create a new configuration file" in err
+    assert run_experiment(path, cwd=project, force=True) == 0
+
+    (project / "main.py").open("a").write("# fixed\n")
+    path.write_text(json.dumps({"version": 1, "command": [sys.executable, "main.py"],
+                                "params": {"seed": 3}}))
+    assert run_experiment(path, cwd=project) == 3
+    assert "both changed" in capsys.readouterr().err
+    assert run_experiment(path, cwd=project, force=True) == 0
+
+    assert (project / "sentinel").read_text().splitlines() == ["started"] * 4
     records = read_records(project / "runs")
-    assert len(records) == 3 and all(item["status"] == "completed" for item in records)
+    assert len(records) == 4 and all(item["status"] == "completed" for item in records)
+    assert records[0]["experiment_file"] == {"relative": "experiment.json"}
+    assert "main.py" in records[0]["source_files"]
+    assert records[0]["source_skipped"] == []
 
 
-def test_large_file_warning_and_dry_run(project, capsys):
+def test_a_new_configuration_file_is_a_new_experiment(project):
     path = experiment(project)
+    assert run_experiment(path, cwd=project) == 0
+    other = project / "experiment2.json"
+    other.write_text(path.read_text())
+    assert run_experiment(other, cwd=project) == 0
+    assert len(read_records(project / "runs")) == 2
+
+
+def test_skipped_entries_are_recorded(project, capsys):
+    path = experiment(project)
+    (project / "link").symlink_to("main.py")
     (project / "big.bin").open("wb").truncate(MAX_FILE_BYTES + 1)
+    assert run_experiment(path, cwd=project) == 0
+    record, = read_records(project / "runs")
+    assert record["source_skipped"] == [
+        {"path": "big.bin", "reason": "large", "size": MAX_FILE_BYTES + 1},
+        {"path": "link", "reason": "symlink"},
+    ]
+    err = capsys.readouterr().err
+    assert "big.bin" in err and "symbolic link" in err
+
+
+def test_dry_run_has_no_product_writes(project, capsys):
+    path = experiment(project)
     assert run_experiment(path, cwd=project, dry_run=True) == 0
     assert not (project / "sentinel").exists()
     assert not (project / "runs").exists()
-    streams = capsys.readouterr()
-    assert "big.bin" in streams.err and "warning" in streams.err.lower()
-    assert "<dry-run>" in streams.out
-    report = json.loads(streams.out)
-    assert report["tree"]["skipped"][0]["path"] == "big.bin"
+    report = json.loads(capsys.readouterr().out)
+    assert "<dry-run>" in report["runtime_context"]["run_dir"]
+    assert "main.py" in report["tree"]["files"]
 
 
 def test_spawn_failure_has_record(project):

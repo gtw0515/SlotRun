@@ -10,8 +10,8 @@ from pathlib import Path
 
 from .config import frozen_config, load_config
 from .disk import write_bytes_atomic, write_json_atomic
-from .identity import (build_identity, freeze_inputs, frozen_input_locations,
-                       inspect_inputs, resolve_source)
+from .identity import (build_identity, experiment_location, freeze_inputs,
+                       frozen_input_locations, inspect_inputs, resolve_source)
 from .launch import resolve_launch
 from .maintenance import begin_overwrite, finish_overwrite, require_clean_transactions
 from .process import capture_signals, process_identity, run_process
@@ -41,15 +41,39 @@ def _context(config, run_dir, source, frozen, inputs, *, dry_run):
 
 def _warn(skipped):
     for item in skipped:
-        print(f"warning: skipped large file {item['path']!r} ({item['size']} bytes; "
-              f"limit {MAX_FILE_BYTES}). Move data and weights outside the project or "
-              "add them to .gitignore.", file=sys.stderr)
+        if item["reason"] == "large":
+            print(f"warning: skipped large file {item['path']!r} ({item['size']} bytes; "
+                  f"limit {MAX_FILE_BYTES}). Add it to .gitignore or move it out of the project.",
+                  file=sys.stderr)
+        elif item["reason"] == "symlink":
+            print(f"warning: skipped symbolic link {item['path']!r}; its target is not hashed.",
+                  file=sys.stderr)
+        elif item["reason"] == "submodule":
+            print(f"warning: skipped submodule directory {item['path']!r}; "
+                  "its contents are not hashed.", file=sys.stderr)
+        else:
+            print(f"warning: skipped unsupported file {item['path']!r}.", file=sys.stderr)
 
 
-def _show_duplicate(verdict):
+def _show_conflict(verdict, experiment_file):
     old = verdict["matches"][-1]
-    print(f"Duplicate experiment matches {old['run_id']} ({old['status']}). "
-          "Use --force to start a new run.", file=sys.stderr)
+    state = f"{old['run_id']} ({old['status']})"
+    name = experiment_file.get("relative") or experiment_file.get("absolute")
+    if verdict["kind"] == "duplicate":
+        print(f"Duplicate experiment matches {state}. Use --force to start a new run.",
+              file=sys.stderr)
+    elif verdict["kind"] == "config_changed":
+        print(f"Configuration file {name!r} changed since {state}. Create a new "
+              "configuration file instead of editing this one; use --force only if you "
+              "intend to rerun the same output.", file=sys.stderr)
+    elif verdict["kind"] == "source_changed":
+        print(f"Source changed since {state} for {name!r}. If the change is a bug fix, "
+              f"use --overwrite {old['run_id']} to replace the wrong result; otherwise "
+              "start a new run with --force.", file=sys.stderr)
+    else:
+        print(f"Configuration file {name!r} and its source both changed since {state}. "
+              "Create a new configuration file, or use --force to start a new run. "
+              "--overwrite requires an unchanged configuration.", file=sys.stderr)
 
 
 def _versions(config):
@@ -120,7 +144,7 @@ def _execute(path, cwd, dry_run, force, overwrite, received):
             _check_signal(received)
             print(json.dumps({"dry_run": True, "config": frozen, "identity": identity,
                               "tree": {key: tree[key] for key in
-                                       ("file_count", "total_bytes", "skipped")},
+                                       ("sha256", "file_count", "total_bytes", "files", "skipped")},
                               "launch": launch, "runtime_context": context,
                               "provenance": source, "inputs": inputs},
                              indent=2, ensure_ascii=True))
@@ -139,13 +163,16 @@ def _execute(path, cwd, dry_run, force, overwrite, received):
                 identifier = new_run_id()
                 transaction = begin_overwrite(collection, overwrite, identity, identifier)
             elif not force:
-                verdict = classify_run(read_records(collection), identity)
+                verdict = classify_run(read_records(collection), identity,
+                                       experiment_location(config))
                 if verdict["kind"] != "new":
-                    _show_duplicate(verdict)
+                    _show_conflict(verdict, experiment_location(config))
                     return 3
             run_dir = create_preparing(config, identity, source, process_identity(os.getpid()),
                                        run_id=identifier, transaction=transaction,
-                                       warnings=tree["skipped"])
+                                       source_files=tree["files"],
+                                       source_skipped=tree["skipped"],
+                                       experiment_file=experiment_location(config))
             if transaction:
                 finish_overwrite(collection, transaction)
             print(f"Run {run_dir}", file=sys.stderr)

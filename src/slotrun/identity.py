@@ -108,6 +108,14 @@ def resolve_source(config):
     return result
 
 
+def experiment_location(config):
+    root = config["project_root"]
+    path = config["source_path"]
+    if path.is_relative_to(root):
+        return {"relative": path.relative_to(root).as_posix()}
+    return {"absolute": str(path)}
+
+
 def build_identity(config, tree, inputs, source, captured_env):
     frozen = frozen_config(config)
     root = config["project_root"]
@@ -120,6 +128,7 @@ def build_identity(config, tree, inputs, source, captured_env):
 
     meaningful = {key: value for key, value in frozen.items()
                   if key not in {"runs_dir", "metrics", "source_path", "inputs", "source"}}
+    meaningful["experiment_file"] = experiment_location(config)
     meaningful["project_root"] = location(root)
     meaningful["invocation_cwd"] = location(config["invocation_cwd"])
     meaningful["slots_dir"] = location(config["slots_dir"])

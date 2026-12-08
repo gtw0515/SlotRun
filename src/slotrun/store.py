@@ -89,15 +89,26 @@ def read_records(runs_dir):
     return [read_record(path) for path in sorted(root.iterdir()) if RUN_ID.fullmatch(path.name)]
 
 
-def classify_run(records, identity):
-    matches = [record for record in records
-               if record["identity"]["config_sha256"] == identity["config_sha256"]
-               and record["identity"]["source_sha256"] == identity["source_sha256"]]
-    return {"kind": "duplicate" if matches else "new", "matches": matches}
+def classify_run(records, identity, experiment_file):
+    """Compare within one configuration file: one file owns one experiment output."""
+    same_file = [record for record in records if record.get("experiment_file") == experiment_file]
+    if not same_file:
+        return {"kind": "new", "matches": []}
+    same_config = [record for record in same_file
+                   if record["identity"]["config_sha256"] == identity["config_sha256"]]
+    same_source = [record for record in same_file
+                   if record["identity"]["source_sha256"] == identity["source_sha256"]]
+    if same_config and same_source:
+        return {"kind": "duplicate", "matches": same_config}
+    if same_config:
+        return {"kind": "source_changed", "matches": same_config}
+    if same_source:
+        return {"kind": "config_changed", "matches": same_source}
+    return {"kind": "both_changed", "matches": same_file}
 
 
 def create_preparing(config, identity, source, controller, *, run_id=None, transaction=None,
-                     warnings=None):
+                     source_files=None, source_skipped=None, experiment_file=None):
     root = collection_path(config["runs_dir"])
     run_id = run_id or new_run_id()
     path = run_path(root, run_id)
@@ -106,8 +117,10 @@ def create_preparing(config, identity, source, controller, *, run_id=None, trans
     record = {
         "schema_version": 1, "run_id": run_id, "status": "preparing",
         "created_at": timestamp(), "started_at": None, "ended_at": None,
+        "experiment_file": experiment_file,
         "identity": identity, "controller": controller, "child": None, "source": source,
-        "exit_code": None, "error": None, "warnings": warnings or [], "provenance_changed": False,
+        "exit_code": None, "error": None, "provenance_changed": False,
+        "source_files": source_files or [], "source_skipped": source_skipped or [],
         "replaces_run_id": transaction["target_id"] if transaction else None,
         "transaction": transaction["transaction_id"] if transaction else None,
     }

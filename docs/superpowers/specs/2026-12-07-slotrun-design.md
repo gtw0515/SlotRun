@@ -1,6 +1,6 @@
 # SlotRun v0.1 独立包设计
 
-> **2026-12-08 变更**：源码归档与恢复、`snapshot:` 配置已移除。现在每次运行只对项目目录（Git 跟踪 + 未忽略文件，遵循 `.gitignore`，超过 10 MiB 的文件跳过并告警）计算一个内容哈希，记入 `record.json` 的 `source_sha256`；不记录文件清单，不生成 `source.tar.gz`、`source_manifest.json`、`git.json`、`git.patch`，不提供 `slotrun restore`。判重身份为 `config_sha256` 与 `source_sha256` 都相同。源码的保存与恢复由 Git 负责。以下正文保留为设计历史，§8–§10 中与归档、指纹、恢复相关的内容按此变更失效。
+> **2026-12-08 变更**：源码归档与恢复、`snapshot:` 配置已移除。现在每次运行只对项目目录（Git 跟踪 + 未忽略文件，遵循 `.gitignore`）计算一个内容哈希，路径一律相对项目根；超过 10 MiB 的文件、软链接、子模块跳过并告警。`record.json` 记录 `source_sha256`、实际参与哈希的相对路径 `source_files`、被跳过的路径及原因 `source_skipped`，以及所属配置文件 `experiment_file`；不生成 `source.tar.gz`、`source_manifest.json`、`git.json`、`git.patch`，不提供 `slotrun restore`。设计原则改为“一份配置文件对应一份实验产出”：判重只在同一配置文件内进行，完全重复、源码变化、配置就地修改、两者都变都会被拦截；配置变化提示新建配置文件，源码变化提示用 `--overwrite` 覆盖错误的实验产物（仅当配置未变时可用），其余情况需 `--force`。源码的保存与恢复由 Git 负责。以下正文保留为设计历史，§8–§10 中与归档、指纹、恢复相关的内容按此变更失效。
 
 状态：用户已批准，已纳入“重复／代码变化默认不启动”和“归档过大仅 warning”两项批注。实施结果见[独立包验收](../../validation.md)。日期：2026-12-07。
 

@@ -57,7 +57,9 @@ def _names(root, runs):
 def hash_source(config):
     """Hash path and content of every file Git would track, excluding the record collection.
 
-    Files above MAX_FILE_BYTES are left out of the hash and reported in ``skipped``.
+    Only project-relative paths enter the hash, so two identical trees at different
+    absolute locations hash the same. Files above MAX_FILE_BYTES, symbolic links, and
+    submodule directories are left out of the hash and reported in ``skipped``.
     The experiment file itself is left out because its parsed content already identifies
     the configuration; a formatting-only edit must not look like a source change.
     """
@@ -68,8 +70,9 @@ def hash_source(config):
                        if experiment.is_relative_to(root) else None)
 
     sha = hashlib.sha256(_PREFIX)
-    file_count = total = 0
+    files = []
     skipped = []
+    total = 0
     for name in _names(root, runs):
         if name == experiment_name:
             continue
@@ -80,17 +83,16 @@ def hash_source(config):
             continue  # tracked but deleted from the working tree
         key = os.fsencode(name)
         if stat.S_ISLNK(info.st_mode):
-            target = os.fsencode(os.readlink(path))
-            sha.update(b"L\0" + key + b"\0" + target + b"\0")
-            file_count += 1
-            total += len(target)
+            skipped.append({"path": name, "reason": "symlink"})
             continue
         if stat.S_ISDIR(info.st_mode):
-            raise ValueError(f"Source contains a directory Git tracks as a submodule: {name}")
+            skipped.append({"path": name, "reason": "submodule"})
+            continue
         if not stat.S_ISREG(info.st_mode):
+            skipped.append({"path": name, "reason": "unsupported"})
             continue
         if info.st_size > MAX_FILE_BYTES:
-            skipped.append({"path": name, "size": info.st_size})
+            skipped.append({"path": name, "reason": "large", "size": info.st_size})
             continue
         sha.update(b"F\0" + key + b"\0" + str(info.st_size).encode("ascii") + b"\0")
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -106,7 +108,7 @@ def hash_source(config):
         if (read != before.st_size
                 or (after.st_size, after.st_mtime_ns) != (before.st_size, before.st_mtime_ns)):
             raise ValueError(f"Source changed while hashing: {name}")
-        file_count += 1
+        files.append(name)
         total += read
-    return {"sha256": sha.hexdigest(), "file_count": file_count, "total_bytes": total,
-            "skipped": skipped}
+    return {"sha256": sha.hexdigest(), "file_count": len(files), "total_bytes": total,
+            "files": files, "skipped": skipped}

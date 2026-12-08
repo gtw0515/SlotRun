@@ -59,5 +59,5 @@ def test_installed_cli_and_examples(tmp_path):
         assert "completed" in _exec(["slotrun", "status", "--runs-dir", "runs"], cwd=project, env=env)
         assert "metrics" in _exec(["slotrun", "compare", str(run), "--format", "csv"], cwd=project, env=env)
         if name == "slots":
-            _exec(["slotrun", "run", "variant.yaml"], cwd=project, env=env)
+            _exec(["slotrun", "run", "variant.yaml", "--force"], cwd=project, env=env)
 

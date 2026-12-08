@@ -22,13 +22,15 @@ params:
 
 Commands execute from the directory where you invoke SlotRun. The example's `params` are available in the run's static `config.json`. They become training arguments only when your project reads them or a launcher passes them. To direct output to the run, read `SLOTRUN_RUN_DIR` and `SLOTRUN_CKPT_DIR` in your script, or use a launcher to pass its existing output arguments.
 
-The default run blocks an identical experiment: same parsed configuration and same source hash. `--force` explicitly creates a new run with its own output paths.
+One configuration file owns one experiment output. SlotRun refuses a second run of the same file unless you pass `--force`: it blocks an identical experiment, a changed source hash (suggesting `--overwrite RUN_ID` when the change is a bug fix), a configuration edited in place (suggesting a new configuration file), and both at once. A different configuration file is a different experiment and starts normally.
 
 ## Source hash
 
-SlotRun hashes the path and content of every file Git would track in the project directory. `.gitignore` rules apply, so put outputs, data, and weights there. The run collection is always excluded. Files larger than 10 MiB are left out of the hash and reported as a warning before launch, so large artifacts cannot silently define experiment identity. The experiment file itself is excluded from the hash because its parsed content is already part of the configuration identity.
+SlotRun hashes the project-relative path and content of every file Git would track in the project directory. `.gitignore` rules apply, so put outputs, data, and weights there. The run collection and `.git` are always excluded. Paths are relative to the project root, so identical trees at different absolute locations produce the same hash.
 
-The hash is recorded in `record.json`. No file list, archive, or patch is stored: recovering source code is Git's job, not SlotRun's.
+Files larger than 10 MiB, symbolic links, and submodule directories are left out of the hash and reported as warnings before launch. The experiment file itself is excluded because its parsed content is already part of the configuration identity.
+
+`record.json` stores `source_files` (the relative paths that entered the hash) and `source_skipped` (path and reason for each skipped entry). It stores no file contents, archive, or patch: recovering source code is Git's job.
 
 ## Select a Python entry
 
