@@ -1,0 +1,7 @@
+version: 1
+command: [python, main.py]
+slots:
+  prompt:
+    variant: variant_v2
+    params:
+      prefix: "Sample"

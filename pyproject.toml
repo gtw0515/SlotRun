@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slotrun"
+version = "0.2.0"
+description = "Local experiment runs with content-hash deduplication"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6"]
+
+[project.scripts]
+slotrun = "slotrun.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "build>=1", "wheel"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
