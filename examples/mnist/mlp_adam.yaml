@@ -1,0 +1,17 @@
+version: 1
+params:
+  seed: 0
+  epochs: 3
+  batch_size: 128
+  data_dir: data/mnist
+slots:
+  launcher:
+    variant: local
+  model:
+    variant: mlp
+    params:
+      hidden: 128
+  optimizer:
+    variant: adam
+    params:
+      learning_rate: 0.001

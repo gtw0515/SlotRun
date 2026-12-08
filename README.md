@@ -43,7 +43,7 @@ build_prompt = use_slot("prompt")
 prompt = build_prompt(sample, **slot_params("prompt"))
 ```
 
-See [the plain Python example](examples/plain) for a launcher passing output arguments to a zero-import script and [the slot example](examples/slots) for two selectable implementations. Copy the example files into a Git work tree and run `slotrun run experiment.yaml` from the copy.
+See [the plain Python example](examples/plain) for a launcher passing output arguments to a zero-import script, [the slot example](examples/slots) for two selectable implementations, and [the MNIST example](examples/mnist) for a NumPy training project with model and optimizer ablations. Copy the example files into a Git work tree and run `slotrun run experiment.yaml` from the copy.
 
 ## Inspect and compare
 
