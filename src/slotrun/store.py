@@ -12,7 +12,7 @@ from .config import read_json
 from .disk import sync_directory, write_json_atomic
 
 
-RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}__[0-9]{8}T[0-9]{12}Z-[0-9a-f]{6}")
+RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}__[0-9]{8}-[0-9]{4}-[0-9a-f]{6}")
 TERMINAL = frozenset({"completed", "failed", "interrupted", "lost"})
 STATUSES = TERMINAL | {"preparing", "running"}
 
@@ -33,7 +33,7 @@ def run_prefix(source_path: Path, project_root: Path) -> str:
 
 
 def new_run_id(prefix="run"):
-    return f"{prefix}__{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}-{secrets.token_hex(3)}"
+    return f"{prefix}__{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M')}-{secrets.token_hex(3)}"
 
 
 def collection_path(path):

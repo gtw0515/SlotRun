@@ -21,7 +21,7 @@ my_project/
 │       └── runs/
 │           └── checkpoints/             # 默认 SLOTRUN_CKPT_DIR 输出根目录（按 <run_id>/ 分隔）
 └── runs/                                # 实验运行记录根目录
-    └── <config>__<timestamp>-<6hex>/
+    └── <config>__<YYYYMMDD-HHMM>-<6hex>/
         ├── .slotrun/                    # 框架元数据、配置链快照与 logs/console.log
         └── ...                          # 用户脚本写入 SLOTRUN_RUN_DIR 的其他产物
 ```
