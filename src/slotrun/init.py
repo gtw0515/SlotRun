@@ -1,4 +1,4 @@
-"""Initialize a recommended SlotRun project skeleton."""
+"""Initialize a recommended SlotRun project skeleton and write default templates."""
 from pathlib import Path
 
 from .disk import write_bytes_atomic
@@ -35,15 +35,28 @@ _SLOT_PY = """def entry(message="hello"):
     return {"message": message}
 """
 
-_MAIN_YAML = """version: 1
+DEFAULT_CONFIG_YAML = """project_root: .
+runs_dir: runs
+slots_dir: src/slots
+checkpoints_dir: resource/checkpoints
+
 command: [python, main.py]
+env: {}
+
 slots:
   example:
     variant: hello
     params:
       message: baseline
+
 params:
   seed: 0
+
+inputs:
+  configs: []
+
+process:
+  grace_seconds: 10
 """
 
 _ABLATION_YAML = """default: ../main.yaml
@@ -56,6 +69,14 @@ resource/
 __pycache__/
 .venv/
 """
+
+
+def write_default_yaml(cwd: Path, *, filename: str = "default.yaml") -> Path:
+    target = cwd.resolve() / filename
+    if target.exists() or target.is_symlink():
+        raise ValueError(f"Refusing to overwrite existing file: {target}")
+    write_bytes_atomic(target, DEFAULT_CONFIG_YAML.encode("utf-8"))
+    return target
 
 
 def init_project(target: Path) -> Path:
@@ -76,7 +97,7 @@ def init_project(target: Path) -> Path:
         "src/slots/example",
         "resource/data",
         "resource/pretrained",
-        "resource/model/runs/checkpoints",
+        "resource/checkpoints",
         "runs",
     ):
         (root / rel).mkdir(parents=True, exist_ok=True)
@@ -84,7 +105,7 @@ def init_project(target: Path) -> Path:
     files = {
         "main.py": _MAIN_PY,
         "src/slots/example/hello.py": _SLOT_PY,
-        "experiments/main.yaml": _MAIN_YAML,
+        "experiments/main.yaml": DEFAULT_CONFIG_YAML,
         "experiments/ablation/variant.yaml": _ABLATION_YAML,
     }
     for rel, content in files.items():

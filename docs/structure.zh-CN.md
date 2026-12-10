@@ -17,9 +17,7 @@ my_project/
 ├── resource/                            # 静态数据与大体积模型权重（建议整体加入 .gitignore）
 │   ├── data/                            # 静态数据集
 │   ├── pretrained/                      # 预训练底座权重
-│   └── model/
-│       └── runs/
-│           └── checkpoints/             # 默认 SLOTRUN_CKPT_DIR 输出根目录（按 <run_id>/ 分隔）
+│   └── checkpoints/                     # 默认 SLOTRUN_CKPT_DIR 输出根目录（按 <run_id>/ 分隔）
 └── runs/                                # 实验运行记录根目录
     └── <config>__<YYYYMMDD-HHMM>-<6hex>/
         ├── .slotrun/                    # 框架元数据、配置链快照与 logs/console.log
@@ -29,5 +27,5 @@ my_project/
 ## 设计要点
 
 1. **配置与继承**：`experiments/main.yaml` 必须自身完整可运行；子实验通过 `default: ../main.yaml` 单亲继承，字典递归键级覆盖，列表与标量整体替换。
-2. **权重与日志分离**：框架元数据与日志收在 `runs/<run_id>/.slotrun/`，大体积 Checkpoint 默认写入 `resource/model/runs/checkpoints/<run_id>/`，避免在 `runs/` 下维护复杂的嵌套 `.gitignore`。
+2. **权重与日志分离**：框架元数据与日志收在 `runs/<run_id>/.slotrun/`，大体积 Checkpoint 默认写入 `resource/checkpoints/<run_id>/`，避免在 `runs/` 下维护复杂的嵌套 `.gitignore`。
 3. **插槽默认位置**：`slots_dir` 默认为 `src/slots`，保持业务代码与插槽代码统一归入 `src/`。

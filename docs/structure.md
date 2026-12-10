@@ -14,12 +14,10 @@ my_project/
 ├── resource/
 │   ├── data/
 │   ├── pretrained/
-│   └── model/
-│       └── runs/
-│           └── checkpoints/
+│   └── checkpoints/
 └── runs/
 ```
 
 - `slots_dir` defaults to `src/slots`.
-- `checkpoints_dir` defaults to `resource/model/runs/checkpoints` (`SLOTRUN_CKPT_DIR` points to `<checkpoints_dir>/<run_id>`).
+- `checkpoints_dir` defaults to `resource/checkpoints` (`SLOTRUN_CKPT_DIR` points to `<checkpoints_dir>/<run_id>`).
 - Framework metadata, full `default` dependency chains, resolved configs, and `logs/console.log` live inside `runs/<run_id>/.slotrun/`.

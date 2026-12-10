@@ -21,4 +21,4 @@ slotrun inspect runs/<run_id>
 
 - `runs/<config>__<YYYYMMDD-HHMM>-<6hex>/.slotrun/`：框架元数据（`record.json`、`config_chain/`、`config_resolved.yaml`、`config.json`、`command.json`、`logs/console.log`）。
 - `runs/<config>__<YYYYMMDD-HHMM>-<6hex>/metrics.json`：训练脚本输出指标。
-- `resource/model/runs/checkpoints/<run_id>/`：模型权重目录（`SLOTRUN_CKPT_DIR`）。
+- `resource/checkpoints/<run_id>/`：模型权重目录（`SLOTRUN_CKPT_DIR`）。

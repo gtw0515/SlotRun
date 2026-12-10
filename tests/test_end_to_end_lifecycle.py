@@ -57,7 +57,7 @@ def test_cli_default_inheritance_and_dot_slotrun_layout(project):
     )
     base = project / "base.yaml"
     base.write_text(
-        f"version: 1\ncommand: [{sys.executable}, main.py]\n"
+        f"command: [{sys.executable}, main.py]\n"
         "env: {CUSTOM_FLAG: base}\nparams: {lr: 0.01, epochs: 10}\n"
     )
     child = project / "ablation.yaml"
@@ -69,7 +69,7 @@ def test_cli_default_inheritance_and_dot_slotrun_layout(project):
     assert record["status"] == "completed"
     assert record["run_id"].startswith("ablation__")
     run_dir = project / "runs" / record["run_id"]
-    ckpt_dir = project / "resource" / "model" / "runs" / "checkpoints" / record["run_id"]
+    ckpt_dir = project / "resource" / "checkpoints" / record["run_id"]
     assert ckpt_dir.is_dir()
     assert record["checkpoint_dir"] == str(ckpt_dir)
     meta = run_dir / ".slotrun"

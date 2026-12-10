@@ -116,7 +116,7 @@ def path_from(base, value, label, *, resolve=True):
 
 
 RUNTIME_ENV = ("SLOTRUN_CONFIG", "SLOTRUN_RUN_DIR", "SLOTRUN_CKPT_DIR")
-TOP_FIELDS = ("version", "default", "project_root", "runs_dir", "slots_dir",
+TOP_FIELDS = ("default", "project_root", "runs_dir", "slots_dir",
               "checkpoints_dir", "command", "env", "slots", "params", "inputs", "process")
 
 
@@ -165,8 +165,6 @@ def _deep_merge(base, override):
 
 
 def _validate_experiment(data, *, cwd: Path, path: Path, raw: bytes, chain: list):
-    if type(data.get("version")) is not int or data["version"] != 1:
-        raise ValueError("Configuration requires version: 1")
     root = path_from(cwd, data.get("project_root", "."), "project_root")
     if not root.is_dir():
         raise ValueError(f"Project root is not a directory: {root}")
@@ -176,7 +174,7 @@ def _validate_experiment(data, *, cwd: Path, path: Path, raw: bytes, chain: list
     slots_dir = path_from(root, data.get("slots_dir", "src/slots"), "slots_dir")
     if not slots_dir.is_relative_to(root):
         raise ValueError("slots_dir must stay within project_root")
-    checkpoints_dir = path_from(root, data.get("checkpoints_dir", "resource/model/runs/checkpoints"),
+    checkpoints_dir = path_from(root, data.get("checkpoints_dir", "resource/checkpoints"),
                                 "checkpoints_dir", resolve=False)
     if root.is_relative_to(checkpoints_dir.resolve()):
         raise ValueError("checkpoints_dir may not contain the project root")

@@ -24,7 +24,7 @@ def test_dry_run_context_has_frozen_input_locations(project, capsys):
     (project / "params.json").write_text("{}")
     path = project / "experiment.yaml"
     path.write_text(
-        "version: 1\ncommand: [python, main.py]\n"
+        "command: [python, main.py]\n"
         "params: {flag: true}\ninputs: {configs: [params.json]}\n"
     )
     assert run_experiment(path, cwd=project, dry_run=True) == 0

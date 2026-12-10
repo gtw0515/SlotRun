@@ -18,7 +18,7 @@ assert Path(os.environ["SLOTRUN_CKPT_DIR"]).is_dir()
 (run / "output.txt").write_text("ok")
 """)
     path = project / "experiment.json"
-    path.write_text(json.dumps({"version": 1, "command": [sys.executable, "main.py"],
+    path.write_text(json.dumps({"command": [sys.executable, "main.py"],
                                 **json.loads(extra or "{}")}))
     return path
 

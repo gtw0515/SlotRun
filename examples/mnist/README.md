@@ -21,4 +21,4 @@ slotrun inspect runs/<run_id>
 
 - `runs/<config>__<YYYYMMDD-HHMM>-<6hex>/.slotrun/`: framework metadata (`record.json`, `config_chain/`, `config_resolved.yaml`, `config.json`, `command.json`, `logs/console.log`).
 - `runs/<config>__<YYYYMMDD-HHMM>-<6hex>/metrics.json`: user-written metrics.
-- `resource/model/runs/checkpoints/<run_id>/`: model checkpoints (`SLOTRUN_CKPT_DIR`).
+- `resource/checkpoints/<run_id>/`: model checkpoints (`SLOTRUN_CKPT_DIR`).

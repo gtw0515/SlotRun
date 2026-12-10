@@ -4,14 +4,19 @@ import json
 import sys
 from pathlib import Path
 
-from .init import init_project
+from .init import init_project, write_default_yaml
 from .maintenance import inspect_record, list_status
 from .runner import run_experiment
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="slotrun", description="Manage local experiment runs")
-    commands = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument(
+        "--write-default",
+        action="store_true",
+        help="write a complete default.yaml template in the current directory",
+    )
+    commands = parser.add_subparsers(dest="command")
     init = commands.add_parser("init", help="initialize a recommended project skeleton")
     init.add_argument("directory", nargs="?", default=Path("."), type=Path)
     run = commands.add_parser("run", help="prepare and run an experiment")
@@ -23,6 +28,18 @@ def main(argv=None):
     status.add_argument("--runs-dir", required=True, type=Path)
     status.add_argument("--reconcile", action="store_true")
     args = parser.parse_args(argv)
+    if args.write_default:
+        if args.command is not None:
+            parser.error("--write-default cannot be combined with a subcommand")
+        try:
+            written = write_default_yaml(Path.cwd())
+            print(json.dumps({"written": str(written)}, ensure_ascii=True, indent=2))
+            return 0
+        except (OSError, ValueError) as exc:
+            print(f"SlotRun: {exc}", file=sys.stderr)
+            return 2
+    if args.command is None:
+        parser.error("one of --write-default or a subcommand is required")
     if args.command == "run":
         return run_experiment(args.experiment, cwd=Path.cwd(), dry_run=args.dry_run)
     try:

@@ -12,7 +12,7 @@ from slotrun.config import load_config
 
 def config_for(root, extra=""):
     path = root / "experiment.yaml"
-    path.write_text("version: 1\ncommand: [python, main.py]\n" + extra)
+    path.write_text("command: [python, main.py]\n" + extra)
     return load_config(path, cwd=root)
 
 
