@@ -1,0 +1,7 @@
+default: ../main.yaml
+slots:
+  optimizer:
+    variant: sgd
+    params:
+      learning_rate: 0.05
+      momentum: 0.9

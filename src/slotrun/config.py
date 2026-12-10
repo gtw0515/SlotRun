@@ -117,7 +117,7 @@ def path_from(base, value, label, *, resolve=True):
 
 RUNTIME_ENV = ("SLOTRUN_CONFIG", "SLOTRUN_RUN_DIR", "SLOTRUN_CKPT_DIR")
 TOP_FIELDS = ("version", "default", "project_root", "runs_dir", "slots_dir",
-              "command", "env", "slots", "params", "inputs", "process")
+              "checkpoints_dir", "command", "env", "slots", "params", "inputs", "process")
 
 
 def _inputs(value, root):
@@ -173,9 +173,13 @@ def _validate_experiment(data, *, cwd: Path, path: Path, raw: bytes, chain: list
     runs = path_from(root, data.get("runs_dir", "runs"), "runs_dir", resolve=False)
     if root.is_relative_to(runs.resolve()):
         raise ValueError("runs_dir may not contain the project root")
-    slots_dir = path_from(root, data.get("slots_dir", "slots"), "slots_dir")
+    slots_dir = path_from(root, data.get("slots_dir", "src/slots"), "slots_dir")
     if not slots_dir.is_relative_to(root):
         raise ValueError("slots_dir must stay within project_root")
+    checkpoints_dir = path_from(root, data.get("checkpoints_dir", "resource/model/runs/checkpoints"),
+                                "checkpoints_dir", resolve=False)
+    if root.is_relative_to(checkpoints_dir.resolve()):
+        raise ValueError("checkpoints_dir may not contain the project root")
     slots = {}
     for category, selection in mapping(data.get("slots", {}), "slots").items():
         identifier(category, "slot category")
@@ -191,7 +195,7 @@ def _validate_experiment(data, *, cwd: Path, path: Path, raw: bytes, chain: list
     resolved = {key: copy.deepcopy(value) for key, value in data.items() if key != "default"}
     return {
         "schema_version": 1, "project_root": root, "invocation_cwd": cwd,
-        "runs_dir": runs, "slots_dir": slots_dir, "slots": slots,
+        "runs_dir": runs, "slots_dir": slots_dir, "checkpoints_dir": checkpoints_dir, "slots": slots,
         "command": argv(data["command"]),
         "env": _env(data.get("env", {})),
         "params": mapping(data.get("params", {}), "params"),

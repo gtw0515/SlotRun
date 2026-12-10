@@ -67,7 +67,11 @@ def test_cli_default_inheritance_and_dot_slotrun_layout(project):
     assert proc.returncode == 0, (out, err)
     record, = read_records(project / "runs")
     assert record["status"] == "completed"
+    assert record["run_id"].startswith("ablation__")
     run_dir = project / "runs" / record["run_id"]
+    ckpt_dir = project / "resource" / "model" / "runs" / "checkpoints" / record["run_id"]
+    assert ckpt_dir.is_dir()
+    assert record["checkpoint_dir"] == str(ckpt_dir)
     meta = run_dir / ".slotrun"
     assert (run_dir / "user_output.txt").read_text() == "ok"
     assert (meta / "record.json").is_file()

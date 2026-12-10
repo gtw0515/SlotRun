@@ -42,15 +42,22 @@ def test_installed_cli_and_examples(tmp_path):
             elif isinstance(node, ast.ImportFrom):
                 assert not node.module or node.module.split(".")[0] != "torch"
     _exec(["slotrun", "--help"], cwd=tmp_path, env=env)
-    for name in ("plain", "slots"):
-        project = tmp_path / name
-        shutil.copytree(ROOT / "examples" / name, project)
-        _exec(["slotrun", "run", "experiment.yaml", "--dry-run"], cwd=project, env=env)
-        assert not (project / "runs").exists()
-        _exec(["slotrun", "run", "experiment.yaml"], cwd=project, env=env)
-        run, = (path for path in (project / "runs").iterdir() if path.is_dir())
-        assert "completed" in _exec(["slotrun", "inspect", str(run)], cwd=project, env=env)
-        assert "completed" in _exec(["slotrun", "status", "--runs-dir", "runs"], cwd=project, env=env)
-        if name == "slots":
-            _exec(["slotrun", "run", "variant.yaml"], cwd=project, env=env)
+    project = tmp_path / "demo"
+    _exec(["slotrun", "init", str(project)], cwd=tmp_path, env=env)
+    _exec(["slotrun", "run", "experiments/main.yaml", "--dry-run"], cwd=project, env=env)
+    assert list((project / "runs").iterdir()) == []
+    _exec(["slotrun", "run", "experiments/main.yaml"], cwd=project, env=env)
+    _exec(["slotrun", "run", "experiments/ablation/variant.yaml"], cwd=project, env=env)
+    runs = sorted(path for path in (project / "runs").iterdir() if path.is_dir())
+    assert len(runs) == 2
+    assert any(path.name.startswith("main__") for path in runs)
+    assert any(path.name.startswith("ablation_variant__") for path in runs)
+    assert "completed" in _exec(["slotrun", "inspect", str(runs[0])], cwd=project, env=env)
+    assert "completed" in _exec(["slotrun", "status", "--runs-dir", "runs"], cwd=project, env=env)
+
+    mnist = tmp_path / "mnist"
+    shutil.copytree(ROOT / "examples" / "mnist", mnist,
+                    ignore=shutil.ignore_patterns("data", "runs", "resource"))
+    _exec(["slotrun", "run", "experiments/main.yaml", "--dry-run"], cwd=mnist, env=env)
+    _exec(["slotrun", "run", "experiments/ablation/linear_adam.yaml", "--dry-run"], cwd=mnist, env=env)
 

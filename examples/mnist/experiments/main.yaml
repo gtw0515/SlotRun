@@ -4,7 +4,7 @@ params:
   seed: 0
   epochs: 3
   batch_size: 128
-  data_dir: data/mnist
+  data_dir: resource/data/mnist
 slots:
   model:
     variant: mlp

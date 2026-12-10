@@ -1,0 +1,5 @@
+default: ../main.yaml
+slots:
+  model:
+    variant: linear
+    params: {}

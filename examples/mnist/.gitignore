@@ -1,7 +1,5 @@
-# Downloaded MNIST files belong to the environment, not to the experiment.
-data/
-
-# Run collections are always outside the source hash; ignore them in Git too.
-runs/
-
 __pycache__/
+*.pyc
+runs/
+resource/
+data/

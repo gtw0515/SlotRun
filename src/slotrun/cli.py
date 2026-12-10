@@ -4,6 +4,7 @@ import json
 import sys
 from pathlib import Path
 
+from .init import init_project
 from .maintenance import inspect_record, list_status
 from .runner import run_experiment
 
@@ -11,6 +12,8 @@ from .runner import run_experiment
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="slotrun", description="Manage local experiment runs")
     commands = parser.add_subparsers(dest="command", required=True)
+    init = commands.add_parser("init", help="initialize a recommended project skeleton")
+    init.add_argument("directory", nargs="?", default=Path("."), type=Path)
     run = commands.add_parser("run", help="prepare and run an experiment")
     run.add_argument("experiment", type=Path)
     run.add_argument("--dry-run", action="store_true")
@@ -23,7 +26,9 @@ def main(argv=None):
     if args.command == "run":
         return run_experiment(args.experiment, cwd=Path.cwd(), dry_run=args.dry_run)
     try:
-        if args.command == "inspect":
+        if args.command == "init":
+            result = {"initialized": str(init_project(args.directory))}
+        elif args.command == "inspect":
             result = inspect_record(args.run_dir)
         else:
             result = list_status(args.runs_dir, reconcile=args.reconcile)

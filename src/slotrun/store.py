@@ -12,7 +12,7 @@ from .config import read_json
 from .disk import sync_directory, write_json_atomic
 
 
-RUN_ID = re.compile(r"[0-9]{8}T[0-9]{12}Z-[0-9a-f]{12}")
+RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}__[0-9]{8}T[0-9]{12}Z-[0-9a-f]{6}")
 TERMINAL = frozenset({"completed", "failed", "interrupted", "lost"})
 STATUSES = TERMINAL | {"preparing", "running"}
 
@@ -21,8 +21,19 @@ def timestamp():
     return datetime.now(timezone.utc).isoformat()
 
 
-def new_run_id():
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + "-" + secrets.token_hex(6)
+def run_prefix(source_path: Path, project_root: Path) -> str:
+    experiments_dir = project_root / "experiments"
+    try:
+        rel = source_path.resolve().relative_to(experiments_dir.resolve())
+        raw = rel.with_suffix("").as_posix()
+    except ValueError:
+        raw = source_path.stem
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", raw).strip("._-")
+    return (cleaned[:64].rstrip("._-")) or "run"
+
+
+def new_run_id(prefix="run"):
+    return f"{prefix}__{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}-{secrets.token_hex(3)}"
 
 
 def collection_path(path):
@@ -86,7 +97,10 @@ def read_records(runs_dir):
 
 def create_preparing(config, controller, *, run_id=None):
     root = collection_path(config["runs_dir"])
-    run_id = run_id or new_run_id()
+    if run_id is None:
+        prefix = (run_prefix(config["source_path"], config["project_root"])
+                  if "source_path" in config and "project_root" in config else "run")
+        run_id = new_run_id(prefix)
     path = run_path(root, run_id)
     if path.exists():
         raise FileExistsError(path)

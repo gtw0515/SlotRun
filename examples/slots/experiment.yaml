@@ -1,7 +1,0 @@
-version: 1
-command: [python, main.py]
-slots:
-  prompt:
-    variant: paper_v1
-    params:
-      prefix: "Sample"

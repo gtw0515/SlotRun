@@ -9,7 +9,8 @@ def test_defaults_and_paths(tmp_path):
     result = load_config(path, cwd=tmp_path)
     assert result["project_root"] == tmp_path
     assert result["runs_dir"] == tmp_path / "runs"
-    assert result["slots_dir"] == tmp_path / "slots"
+    assert result["slots_dir"] == tmp_path / "src" / "slots"
+    assert result["checkpoints_dir"] == tmp_path / "resource" / "model" / "runs" / "checkpoints"
     assert result["env"] == {}
     assert result["process"]["grace_seconds"] == 10
     assert frozen_config(result)["params"] == {"a": [None, True, 0]}

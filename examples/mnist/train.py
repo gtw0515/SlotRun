@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from mnist_data import load_mnist
+from src.mnist_data import load_mnist
 from slotrun import slot_params, use_slot
 
 

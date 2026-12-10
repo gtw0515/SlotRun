@@ -18,14 +18,14 @@ from .process import capture_signals, process_identity, run_process
 from .store import collection_lock, collection_path, create_preparing, timestamp, update_record
 
 
-def _context(config, run_dir, frozen, inputs, *, dry_run):
+def _context(config, run_dir, checkpoint_dir, frozen, inputs, *, dry_run):
     meta = run_dir / ".slotrun"
     return {
         "schema_version": 1,
         "project_root": str(config["project_root"]),
         "cwd": str(config["invocation_cwd"]),
         "run_dir": str(run_dir),
-        "checkpoint_dir": str(run_dir / "checkpoints"),
+        "checkpoint_dir": str(checkpoint_dir),
         "config_path": str(meta / "config.json"),
         "slots_dir": str(config["slots_dir"]),
         "slots": config["slots"],
@@ -82,8 +82,9 @@ def _execute(path, cwd, dry_run, received):
         _check_signal(received)
         frozen = frozen_config(config)
         if dry_run:
-            context = _context(config, collection / "<dry-run>", frozen,
-                               frozen_input_locations(inputs), dry_run=True)
+            context = _context(config, collection / "<dry-run>",
+                               config["checkpoints_dir"] / "<dry-run>",
+                               frozen, frozen_input_locations(inputs), dry_run=True)
             launch = resolve_launch(config)
             _check_signal(received)
             print(json.dumps({"dry_run": True, "config": frozen,
@@ -99,8 +100,9 @@ def _execute(path, cwd, dry_run, received):
             print(f"Run {run_dir}", file=sys.stderr)
             _check_signal(received)
             versions = _versions()
-            update_record(run_dir, versions=versions)
-            (run_dir / "checkpoints").mkdir()
+            checkpoint_dir = config["checkpoints_dir"] / run_dir.name
+            checkpoint_dir.mkdir(parents=True, exist_ok=True)
+            update_record(run_dir, versions=versions, checkpoint_dir=str(checkpoint_dir))
             (meta / "logs").mkdir()
             _archive_configs(meta, config)
             write_json_atomic(meta / "config_frozen.json", frozen)
@@ -109,7 +111,7 @@ def _execute(path, cwd, dry_run, received):
             if (hash_file(config["source_path"]) != hashlib.sha256(config["original_bytes"]).hexdigest()
                     or inspect_inputs(config) != inputs):
                 raise ValueError("Experiment configuration or inputs changed during preparation")
-            context = _context(config, run_dir, frozen, frozen_inputs, dry_run=False)
+            context = _context(config, run_dir, checkpoint_dir, frozen, frozen_inputs, dry_run=False)
             write_json_atomic(meta / "config.json", context)
             launch = resolve_launch(config)
             runtime_env = {"SLOTRUN_CONFIG": context["config_path"],
