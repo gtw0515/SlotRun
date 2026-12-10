@@ -7,7 +7,7 @@ from slotrun.identity import freeze_inputs, inspect_inputs
 def test_input_freeze_and_changed_detection(project, tmp_path):
     path = project / "settings.json"
     path.write_bytes(b'{"x": 1}\n')
-    config = config_for(project, "inputs: {configs: [settings.json]}\n")
+    config = config_for(project, "slotrun:\n  inputs: {configs: [settings.json]}\n")
     inputs = inspect_inputs(config)
     dest = tmp_path / "record"
     dest.mkdir()

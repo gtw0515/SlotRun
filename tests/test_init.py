@@ -16,6 +16,7 @@ def test_init_creates_recommended_skeleton_and_runs(tmp_path):
     main_yaml = root / "experiments" / "main.yaml"
     assert main_yaml.is_file()
     text = main_yaml.read_text()
+    assert text.index("command:") < text.index("slotrun:")
     assert "slots_dir: src/slots" in text
     assert "checkpoints_dir: resource/checkpoints" in text
     assert "process:" in text
@@ -44,5 +45,6 @@ def test_write_default_option_generates_and_refuses_overwrite(tmp_path, monkeypa
     assert main(["--write-default"]) == 0
     default_file = tmp_path / "default.yaml"
     assert default_file.is_file()
+    assert "slotrun:" in default_file.read_text()
     assert "checkpoints_dir: resource/checkpoints" in default_file.read_text()
     assert main(["--write-default"]) == 2

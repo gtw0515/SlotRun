@@ -79,6 +79,8 @@ def test_default_rejects_cycles_and_incomplete_parents(tmp_path):
     (".yaml", "command: [x]\nparams: &loop {foo: *loop}"),
     (".yaml", "command: [x]\nparams: {? [a, b] : x}"),
     (".yaml", "command: [x]\nparams: {a: 2026-01-01}"),
+    (".yaml", "command: [x]\nslotrun:\n  unknown: true"),
+    (".yaml", "command: [x]\nruns_dir: runs"),
     (".yaml", "command: [x]\nunknown: true"),
     (".yaml", "command: [x]\ncapture_env: [FOO]"),
     (".yaml", "command: [x]\nsource: {path: data.bin}"),

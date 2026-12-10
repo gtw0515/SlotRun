@@ -25,7 +25,7 @@ def test_dry_run_context_has_frozen_input_locations(project, capsys):
     path = project / "experiment.yaml"
     path.write_text(
         "command: [python, main.py]\n"
-        "params: {flag: true}\ninputs: {configs: [params.json]}\n"
+        "params: {flag: true}\nslotrun:\n  inputs: {configs: [params.json]}\n"
     )
     assert run_experiment(path, cwd=project, dry_run=True) == 0
     payload = json.loads(capsys.readouterr().out)
@@ -77,7 +77,7 @@ def test_unread_terminal_pipe_does_not_block_sigterm(project):
         "import os\nfrom pathlib import Path\n"
         "Path('pid').write_text(str(os.getpid()))\n"
         "while True: os.write(1, b'output' * 4096)\n")
-    path = config_for(project, "process: {grace_seconds: 0.1}\n")["source_path"]
+    path = config_for(project, "slotrun:\n  process: {grace_seconds: 0.1}\n")["source_path"]
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
     proc = subprocess.Popen([sys.executable, "-m", "slotrun", "run", path.name],
                             cwd=project, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

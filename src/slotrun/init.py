@@ -35,12 +35,7 @@ _SLOT_PY = """def entry(message="hello"):
     return {"message": message}
 """
 
-DEFAULT_CONFIG_YAML = """project_root: .
-runs_dir: runs
-slots_dir: src/slots
-checkpoints_dir: resource/checkpoints
-
-command: [python, main.py]
+DEFAULT_CONFIG_YAML = """command: [python, main.py]
 env: {}
 
 slots:
@@ -52,11 +47,15 @@ slots:
 params:
   seed: 0
 
-inputs:
-  configs: []
-
-process:
-  grace_seconds: 10
+slotrun:
+  project_root: .
+  runs_dir: runs
+  slots_dir: src/slots
+  checkpoints_dir: resource/checkpoints
+  inputs:
+    configs: []
+  process:
+    grace_seconds: 10
 """
 
 _ABLATION_YAML = """default: ../main.yaml

@@ -116,8 +116,9 @@ def path_from(base, value, label, *, resolve=True):
 
 
 RUNTIME_ENV = ("SLOTRUN_CONFIG", "SLOTRUN_RUN_DIR", "SLOTRUN_CKPT_DIR")
-TOP_FIELDS = ("default", "project_root", "runs_dir", "slots_dir",
-              "checkpoints_dir", "command", "env", "slots", "params", "inputs", "process")
+TOP_FIELDS = ("default", "command", "env", "slots", "params", "slotrun")
+SLOTRUN_FIELDS = ("project_root", "runs_dir", "slots_dir", "checkpoints_dir",
+                  "inputs", "process")
 
 
 def _inputs(value, root):
@@ -165,17 +166,18 @@ def _deep_merge(base, override):
 
 
 def _validate_experiment(data, *, cwd: Path, path: Path, raw: bytes, chain: list):
-    root = path_from(cwd, data.get("project_root", "."), "project_root")
+    sys_cfg = mapping(data.get("slotrun", {}), "slotrun", SLOTRUN_FIELDS)
+    root = path_from(cwd, sys_cfg.get("project_root", "."), "slotrun.project_root")
     if not root.is_dir():
         raise ValueError(f"Project root is not a directory: {root}")
-    runs = path_from(root, data.get("runs_dir", "runs"), "runs_dir", resolve=False)
+    runs = path_from(root, sys_cfg.get("runs_dir", "runs"), "slotrun.runs_dir", resolve=False)
     if root.is_relative_to(runs.resolve()):
         raise ValueError("runs_dir may not contain the project root")
-    slots_dir = path_from(root, data.get("slots_dir", "src/slots"), "slots_dir")
+    slots_dir = path_from(root, sys_cfg.get("slots_dir", "src/slots"), "slotrun.slots_dir")
     if not slots_dir.is_relative_to(root):
         raise ValueError("slots_dir must stay within project_root")
-    checkpoints_dir = path_from(root, data.get("checkpoints_dir", "resource/checkpoints"),
-                                "checkpoints_dir", resolve=False)
+    checkpoints_dir = path_from(root, sys_cfg.get("checkpoints_dir", "resource/checkpoints"),
+                                "slotrun.checkpoints_dir", resolve=False)
     if root.is_relative_to(checkpoints_dir.resolve()):
         raise ValueError("checkpoints_dir may not contain the project root")
     slots = {}
@@ -186,10 +188,10 @@ def _validate_experiment(data, *, cwd: Path, path: Path, raw: bytes, chain: list
                            "params": mapping(selection.get("params", {}), "slot params")}
     if "command" not in data:
         raise ValueError("Configuration requires command")
-    process = mapping(data.get("process", {}), "process", ("grace_seconds",))
+    process = mapping(sys_cfg.get("process", {}), "slotrun.process", ("grace_seconds",))
     grace = process.get("grace_seconds", 10)
     if type(grace) not in (int, float) or grace < 0:
-        raise ValueError("process.grace_seconds must be a nonnegative finite number")
+        raise ValueError("slotrun.process.grace_seconds must be a nonnegative finite number")
     resolved = {key: copy.deepcopy(value) for key, value in data.items() if key != "default"}
     return {
         "schema_version": 1, "project_root": root, "invocation_cwd": cwd,
@@ -197,7 +199,7 @@ def _validate_experiment(data, *, cwd: Path, path: Path, raw: bytes, chain: list
         "command": argv(data["command"]),
         "env": _env(data.get("env", {})),
         "params": mapping(data.get("params", {}), "params"),
-        "inputs": _inputs(data.get("inputs", {}), root),
+        "inputs": _inputs(sys_cfg.get("inputs", {}), root),
         "process": {"grace_seconds": grace},
         "source_path": path, "original_bytes": raw,
         "config_chain": chain, "resolved_data": resolved,
