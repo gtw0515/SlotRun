@@ -44,7 +44,7 @@ def main():
     rng = np.random.default_rng(settings["seed"])
 
     x_train, y_train, x_test, y_test = load_mnist(
-        settings.get("data_dir", "data/mnist"), settings["seed"])
+        settings.get("data_dir", "resource/data/mnist"), settings["seed"])
 
     model = use_slot("model")(x_train.shape[1], 10, rng, **slot_params("model"))
     optimizer = use_slot("optimizer")(**slot_params("optimizer"))

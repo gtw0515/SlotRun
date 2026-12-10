@@ -1,9 +1,6 @@
 command: [python, train.py]
-params:
-  seed: 0
-  epochs: 3
-  batch_size: 128
-  data_dir: resource/data/mnist
+env: {}
+
 slots:
   model:
     variant: mlp
@@ -13,3 +10,19 @@ slots:
     variant: adam
     params:
       learning_rate: 0.001
+
+params:
+  seed: 0
+  epochs: 3
+  batch_size: 128
+  data_dir: resource/data/mnist
+
+slotrun:
+  project_root: .
+  runs_dir: runs
+  slots_dir: src/slots
+  checkpoints_dir: resource/checkpoints
+  inputs:
+    configs: []
+  process:
+    grace_seconds: 10
