@@ -5,8 +5,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from conftest import git
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -47,17 +45,12 @@ def test_installed_cli_and_examples(tmp_path):
     for name in ("plain", "slots"):
         project = tmp_path / name
         shutil.copytree(ROOT / "examples" / name, project)
-        git(project, "init", "-q")
-        git(project, "add", ".")
-        git(project, "commit", "-qm", "Example")
         _exec(["slotrun", "run", "experiment.yaml", "--dry-run"], cwd=project, env=env)
         assert not (project / "runs").exists()
         _exec(["slotrun", "run", "experiment.yaml"], cwd=project, env=env)
         run, = (path for path in (project / "runs").iterdir() if path.is_dir())
-        assert (run / "metrics.json").exists()
         assert "completed" in _exec(["slotrun", "inspect", str(run)], cwd=project, env=env)
         assert "completed" in _exec(["slotrun", "status", "--runs-dir", "runs"], cwd=project, env=env)
-        assert "metrics" in _exec(["slotrun", "compare", str(run), "--format", "csv"], cwd=project, env=env)
         if name == "slots":
-            _exec(["slotrun", "run", "variant.yaml", "--force"], cwd=project, env=env)
+            _exec(["slotrun", "run", "variant.yaml"], cwd=project, env=env)
 

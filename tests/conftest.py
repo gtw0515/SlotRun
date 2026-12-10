@@ -31,9 +31,5 @@ def git(root, *args):
 def project(tmp_path):
     root = tmp_path / "project"
     root.mkdir()
-    git(root, "init", "-q")
     (root / "main.py").write_text("print('hello')\n")
-    (root / ".gitignore").write_text("runs/\nignored/\n")
-    git(root, "add", ".")
-    git(root, "commit", "-qm", "Fixture")
     return root

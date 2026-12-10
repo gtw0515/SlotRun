@@ -1,27 +1,32 @@
 # MNIST example
 
+English | [简体中文](README.zh-CN.md)
+
 A small NumPy training project to try SlotRun on a real training command. It has two
 slot categories — `model` (`mlp`, `linear`) and `optimizer` (`sgd`, `adam`) — so an
 ablation is a one-line change in an experiment file.
 
 ## Setup
 
-Copy the directory out of this repository first: SlotRun hashes the Git work tree it
-runs in, and here that tree would be the SlotRun repository itself.
+Copy the directory out of this repository so the example is a project of its own: its
+MNIST data, run outputs, and Git history then stay out of the SlotRun checkout.
 
 ```bash
 cp -r examples/mnist ~/mnist-runs
 cd ~/mnist-runs
 python -m pip install -r requirements.txt
 git init -q
-git add .
-git commit -qm "MNIST example"
 ```
 
+SlotRun only needs the directory to be a Git work tree; `git init` is enough, and
+neither a commit nor `git add` is required. It hashes the tracked files under the
+project directory plus any untracked files that `.gitignore` does not exclude. The
+hash is scoped to the project directory: running this example in place would hash
+`examples/mnist` itself, not the whole SlotRun repository — though `data/` and `runs/`
+would then live inside the SlotRun checkout.
+
 Install NumPy into the same interpreter that has SlotRun: `slots/launcher/local.py` starts
-`train.py` with that interpreter. The project must be a Git work tree with the example
-files committed or staged. A commit is not strictly required, but `git add` is: SlotRun
-hashes tracked and untracked files that `.gitignore` does not exclude.
+`train.py` with that interpreter.
 
 ## First run
 

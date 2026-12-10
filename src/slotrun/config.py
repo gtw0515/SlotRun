@@ -1,4 +1,4 @@
-"""Static experiment configuration and common JSON validation."""
+"""Static experiment configuration, single-parent default inheritance, and JSON validation."""
 import copy
 import json
 import keyword
@@ -115,59 +115,29 @@ def path_from(base, value, label, *, resolve=True):
     return path.resolve() if resolve else Path(str(path.absolute()))
 
 
-def relative_path(value, label):
-    path = Path(string(value, label))
-    if path.is_absolute() or ".." in path.parts or not path.parts:
-        raise ValueError(f"{label} must stay within its base directory")
-    return path.as_posix()
-
-
-def fingerprint_mode(value):
-    if value not in ("none", "metadata", "sha256"):
-        raise ValueError(f"Invalid fingerprint mode: {value!r}")
-    return value
-
-
 RUNTIME_ENV = ("SLOTRUN_CONFIG", "SLOTRUN_RUN_DIR", "SLOTRUN_CKPT_DIR")
-TOP_FIELDS = ("version", "project_root", "runs_dir", "slots_dir", "command", "slots",
-              "params", "inputs", "metrics", "capture_env", "process", "source")
+TOP_FIELDS = ("version", "default", "project_root", "runs_dir", "slots_dir",
+              "command", "env", "slots", "params", "inputs", "process")
 
 
 def _inputs(value, root):
-    value = mapping(value, "inputs", ("configs", "assets"))
+    value = mapping(value, "inputs", ("configs",))
     configs = [path_from(root, item, "inputs.configs")
                for item in strings(value.get("configs", []), "inputs.configs")]
-    assets = value.get("assets", [])
-    if not isinstance(assets, list):
-        raise ValueError("inputs.assets must be a list")
-    parsed_assets = []
-    for asset in assets:
-        mapping(asset, "asset", ("path", "fingerprint"))
-        parsed_assets.append({
-            "path": path_from(root, asset.get("path"), "asset.path", resolve=False),
-            "fingerprint": fingerprint_mode(asset.get("fingerprint", "none")),
-        })
-    return {"configs": configs, "assets": parsed_assets}
+    return {"configs": configs}
 
 
-def _source(value, root):
-    if value is None:
-        return None
-    mapping(value, "source", ("run", "artifact", "path", "fingerprint"))
-    mode = fingerprint_mode(value.get("fingerprint", "sha256"))
-    if "path" in value and not {"run", "artifact"} & value.keys():
-        return {"path": path_from(root, value["path"], "source.path", resolve=False),
-                "fingerprint": mode}
-    if "path" not in value and {"run", "artifact"} <= value.keys():
-        return {"run": path_from(root, value["run"], "source.run", resolve=False),
-                "artifact": relative_path(value["artifact"], "source.artifact"),
-                "fingerprint": mode}
-    raise ValueError("source requires either path or both run and artifact")
+def _env(value):
+    env = mapping(value, "env")
+    if set(env).intersection(RUNTIME_ENV):
+        raise ValueError("env cannot override a reserved SlotRun variable")
+    for key, item in env.items():
+        env_name(key)
+        string(item, f"env.{key}", empty=True)
+    return dict(env)
 
 
-def load_config(path: Path, *, cwd: Path):
-    cwd = cwd.resolve(strict=True)
-    path = (cwd / path).resolve(strict=True)
+def _read_raw_config(path: Path):
     raw = path.read_bytes()
     if path.suffix.lower() == ".json":
         data = json.loads(raw, object_pairs_hook=object_from_pairs)
@@ -179,6 +149,22 @@ def load_config(path: Path, *, cwd: Path):
     else:
         raise ValueError("Experiment must use .yaml, .yml or .json")
     mapping(validate_json(data), "configuration", TOP_FIELDS)
+    return data, raw
+
+
+def _deep_merge(base, override):
+    result = copy.deepcopy(base)
+    for key, value in override.items():
+        if key == "default":
+            continue
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = _deep_merge(result[key], value)
+        else:
+            result[key] = copy.deepcopy(value)
+    return result
+
+
+def _validate_experiment(data, *, cwd: Path, path: Path, raw: bytes, chain: list):
     if type(data.get("version")) is not int or data["version"] != 1:
         raise ValueError("Configuration requires version: 1")
     root = path_from(cwd, data.get("project_root", "."), "project_root")
@@ -196,34 +182,51 @@ def load_config(path: Path, *, cwd: Path):
         mapping(selection, "slot selection", ("variant", "params"))
         slots[category] = {"variant": identifier(selection.get("variant"), "slot variant"),
                            "params": mapping(selection.get("params", {}), "slot params")}
-    if ("command" in data) == ("launcher" in slots):
-        raise ValueError("Choose exactly one of command and slots.launcher")
-    capture = sorted({env_name(name) for name in strings(data.get("capture_env", []), "capture_env")})
-    if set(capture).intersection(RUNTIME_ENV):
-        raise ValueError("capture_env cannot capture a reserved SlotRun variable")
+    if "command" not in data:
+        raise ValueError("Configuration requires command")
     process = mapping(data.get("process", {}), "process", ("grace_seconds",))
     grace = process.get("grace_seconds", 10)
     if type(grace) not in (int, float) or grace < 0:
         raise ValueError("process.grace_seconds must be a nonnegative finite number")
-    metrics = relative_path(data.get("metrics", "metrics.json"), "metrics")
-    metrics_root = Path(metrics).parts[0]
-    if metrics_root in {"inputs", "record.json", "config.json", "config_frozen.json",
-                        "command.json", "replay.sh", "source.tar.gz", "source_manifest.json",
-                        "git.json", "git.patch"} or metrics_root.startswith("config_original."):
-        raise ValueError("metrics conflicts with a SlotRun record path")
-    if metrics == "logs/console.log" or metrics.startswith("logs/console.log/"):
-        raise ValueError("metrics conflicts with the console log")
+    resolved = {key: copy.deepcopy(value) for key, value in data.items() if key != "default"}
     return {
         "schema_version": 1, "project_root": root, "invocation_cwd": cwd,
         "runs_dir": runs, "slots_dir": slots_dir, "slots": slots,
-        "command": argv(data["command"]) if "command" in data else None,
+        "command": argv(data["command"]),
+        "env": _env(data.get("env", {})),
         "params": mapping(data.get("params", {}), "params"),
         "inputs": _inputs(data.get("inputs", {}), root),
-        "metrics": metrics,
-        "capture_env": capture, "process": {"grace_seconds": grace},
-        "source": _source(data.get("source"), root),
+        "process": {"grace_seconds": grace},
         "source_path": path, "original_bytes": raw,
+        "config_chain": chain, "resolved_data": resolved,
     }
+
+
+def _resolve_chain(path: Path, *, cwd: Path, seen: set):
+    path = path.resolve(strict=True)
+    if path in seen:
+        raise ValueError(f"Cyclic default configuration: {path}")
+    seen.add(path)
+    data, raw = _read_raw_config(path)
+    if "default" in data:
+        parent_ref = string(data["default"], "default")
+        parent_path = (path.parent / parent_ref).resolve(strict=True)
+        parent_merged, chain = _resolve_chain(parent_path, cwd=cwd, seen=seen)
+        # Every default target must itself be a complete, valid experiment.
+        _validate_experiment(parent_merged, cwd=cwd, path=parent_path, raw=chain[-1]["bytes"], chain=chain)
+        merged = _deep_merge(parent_merged, data)
+    else:
+        chain = []
+        merged = {key: copy.deepcopy(value) for key, value in data.items() if key != "default"}
+    chain = [*chain, {"path": path, "bytes": raw}]
+    return merged, chain
+
+
+def load_config(path: Path, *, cwd: Path):
+    cwd = cwd.resolve(strict=True)
+    entry = (cwd / path).resolve(strict=True)
+    merged, chain = _resolve_chain(entry, cwd=cwd, seen=set())
+    return _validate_experiment(merged, cwd=cwd, path=entry, raw=chain[-1]["bytes"], chain=chain)
 
 
 def frozen_config(config):
@@ -236,5 +239,5 @@ def frozen_config(config):
             return [serialize(item) for item in value]
         return copy.deepcopy(value)
 
-    return serialize({key: value for key, value in config.items() if key != "original_bytes"})
-
+    excluded = {"original_bytes", "config_chain", "resolved_data"}
+    return serialize({key: value for key, value in config.items() if key not in excluded})

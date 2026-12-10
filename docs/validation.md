@@ -1,5 +1,7 @@
 # SlotRun 0.3.1 verification
 
+English | [简体中文](validation.zh-CN.md)
+
 Verified in Ubuntu under WSL with Python 3.14.4, Git 2.53.0, and a virtual environment at `.venv` inside the project.
 
 ```bash

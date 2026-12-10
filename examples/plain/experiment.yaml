@@ -1,6 +1,4 @@
 version: 1
-slots:
-  launcher:
-    variant: local
+command: [python, train.py, --value, "4"]
 params:
   value: 4

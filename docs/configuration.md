@@ -1,5 +1,7 @@
 # Experiment configuration
 
+English | [简体中文](configuration.zh-CN.md)
+
 Experiment files are static YAML or JSON. Duplicate keys, unknown tool fields, cyclic YAML, and values outside JSON are rejected. `params` and slot parameters accept JSON objects with application-defined fields. All strings sent as argv are literal, including empty arguments and shell metacharacters. To use shell features, provide a shell explicitly in argv.
 
 | Field | Default or rule |

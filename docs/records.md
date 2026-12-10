@@ -1,5 +1,7 @@
 # Run records and recovery
 
+English | [简体中文](records.zh-CN.md)
+
 Every run has a unique UTC-based ID in its collection. A run directory contains:
 
 | File | Content |

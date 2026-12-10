@@ -1,12 +1,11 @@
 version: 1
+command: [python, train.py]
 params:
   seed: 0
   epochs: 3
   batch_size: 128
   data_dir: data/mnist
 slots:
-  launcher:
-    variant: local
   model:
     variant: linear
   optimizer:

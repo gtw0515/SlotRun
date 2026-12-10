@@ -66,13 +66,8 @@ def versioned_json(path):
 
 
 def _record_at(path, expected_id):
-    record = versioned_json(path / "record.json")
-    identity = record.get("identity")
-    if (record.get("run_id") != expected_id or record.get("status") not in STATUSES
-            or not isinstance(identity, dict)
-            or set(identity) != {"config_sha256", "source_sha256"}
-            or any(not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)
-                   for value in identity.values())):
+    record = versioned_json(path / ".slotrun" / "record.json")
+    if record.get("run_id") != expected_id or record.get("status") not in STATUSES:
         raise ValueError(f"Invalid run record: {path}")
     return record
 
@@ -89,26 +84,7 @@ def read_records(runs_dir):
     return [read_record(path) for path in sorted(root.iterdir()) if RUN_ID.fullmatch(path.name)]
 
 
-def classify_run(records, identity, experiment_file):
-    """Compare within one configuration file: one file owns one experiment output."""
-    same_file = [record for record in records if record.get("experiment_file") == experiment_file]
-    if not same_file:
-        return {"kind": "new", "matches": []}
-    same_config = [record for record in same_file
-                   if record["identity"]["config_sha256"] == identity["config_sha256"]]
-    same_source = [record for record in same_file
-                   if record["identity"]["source_sha256"] == identity["source_sha256"]]
-    if same_config and same_source:
-        return {"kind": "duplicate", "matches": same_config}
-    if same_config:
-        return {"kind": "source_changed", "matches": same_config}
-    if same_source:
-        return {"kind": "config_changed", "matches": same_source}
-    return {"kind": "both_changed", "matches": same_file}
-
-
-def create_preparing(config, identity, source, controller, *, run_id=None, transaction=None,
-                     source_files=None, source_skipped=None, experiment_file=None):
+def create_preparing(config, controller, *, run_id=None):
     root = collection_path(config["runs_dir"])
     run_id = run_id or new_run_id()
     path = run_path(root, run_id)
@@ -117,17 +93,14 @@ def create_preparing(config, identity, source, controller, *, run_id=None, trans
     record = {
         "schema_version": 1, "run_id": run_id, "status": "preparing",
         "created_at": timestamp(), "started_at": None, "ended_at": None,
-        "experiment_file": experiment_file,
-        "identity": identity, "controller": controller, "child": None, "source": source,
-        "exit_code": None, "error": None, "provenance_changed": False,
-        "source_files": source_files or [], "source_skipped": source_skipped or [],
-        "replaces_run_id": transaction["target_id"] if transaction else None,
-        "transaction": transaction["transaction_id"] if transaction else None,
+        "controller": controller, "child": None,
+        "exit_code": None, "error": None,
     }
     with tempfile.TemporaryDirectory(prefix=".slotrun-prepare-", dir=root) as temporary:
         staging = Path(temporary) / "record"
         staging.mkdir(mode=0o700)
-        write_json_atomic(staging / "record.json", record)
+        (staging / ".slotrun").mkdir(mode=0o700)
+        write_json_atomic(staging / ".slotrun" / "record.json", record)
         staging.rename(path)
         sync_directory(root)
     return path
@@ -137,5 +110,4 @@ def update_record(run_dir, **changes):
     path = run_path(run_dir.parent, run_dir.name)
     record = read_record(path)
     record.update(changes)
-    write_json_atomic(path / "record.json", record)
-
+    write_json_atomic(path / ".slotrun" / "record.json", record)

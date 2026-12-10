@@ -1,5 +1,7 @@
 # SlotRun
 
+English | [简体中文](README.zh-CN.md)
+
 SlotRun runs one local experiment command and keeps an independent record for every attempt: the exact argv, working directory, environment changes, console output, exit code, and one content hash of the project directory. It is built for managing ablations: the same experiment with the same source hash is refused unless you pass `--force`.
 
 It runs on Linux and WSL with Python 3.11+, Git, and a project work tree. Its only Python runtime dependency is PyYAML. Source code stays in your Git repository; SlotRun records a hash, not a copy.
