@@ -94,3 +94,177 @@ def test_reject_invalid_static_config(tmp_path, suffix, body):
     path.write_text(body)
     with pytest.raises((ValueError, TypeError)):
         load_config(path, cwd=tmp_path)
+
+
+def test_slot_variant_switch_clears_parent_params(tmp_path):
+    base = tmp_path / "main.yaml"
+    base.write_text(
+        "command: [python, main.py]\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: mlp\n"
+        "    params:\n"
+        "      hidden: 128\n"
+        "      dropout: 0.2\n"
+        "  optimizer:\n"
+        "    variant: adam\n"
+        "    params:\n"
+        "      lr: 0.001\n"
+    )
+
+    no_params = tmp_path / "linear_no_params.yaml"
+    no_params.write_text(
+        "default: main.yaml\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: linear\n"
+    )
+    res_no_params = load_config(no_params, cwd=tmp_path)
+    assert res_no_params["slots"]["model"] == {"variant": "linear", "params": {}}
+    assert res_no_params["resolved_data"]["slots"]["model"] == {"variant": "linear"}
+    assert frozen_config(res_no_params)["slots"]["model"] == {"variant": "linear", "params": {}}
+    assert res_no_params["slots"]["optimizer"] == {"variant": "adam", "params": {"lr": 0.001}}
+
+    empty_params = tmp_path / "linear_empty_params.yaml"
+    empty_params.write_text(
+        "default: main.yaml\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: linear\n"
+        "    params: {}\n"
+    )
+    res_empty_params = load_config(empty_params, cwd=tmp_path)
+    assert res_empty_params["slots"]["model"] == {"variant": "linear", "params": {}}
+    assert res_empty_params["resolved_data"]["slots"]["model"] == {"variant": "linear", "params": {}}
+    assert frozen_config(res_empty_params)["slots"]["model"] == {"variant": "linear", "params": {}}
+
+
+def test_slot_same_or_omitted_variant_merges_params(tmp_path):
+    base = tmp_path / "main.yaml"
+    base.write_text(
+        "command: [python, main.py]\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: mlp\n"
+        "    params:\n"
+        "      hidden: 128\n"
+        "      dropout: 0.2\n"
+    )
+
+    same_variant = tmp_path / "same_variant.yaml"
+    same_variant.write_text(
+        "default: main.yaml\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: mlp\n"
+        "    params:\n"
+        "      hidden: 256\n"
+    )
+    res_same = load_config(same_variant, cwd=tmp_path)
+    assert res_same["slots"]["model"] == {
+        "variant": "mlp",
+        "params": {"hidden": 256, "dropout": 0.2},
+    }
+
+    omitted_variant = tmp_path / "omitted_variant.yaml"
+    omitted_variant.write_text(
+        "default: main.yaml\n"
+        "slots:\n"
+        "  model:\n"
+        "    params:\n"
+        "      hidden: 512\n"
+    )
+    res_omitted = load_config(omitted_variant, cwd=tmp_path)
+    assert res_omitted["slots"]["model"] == {
+        "variant": "mlp",
+        "params": {"hidden": 512, "dropout": 0.2},
+    }
+
+
+def test_slot_inheritance_multilevel_chain(tmp_path):
+    base = tmp_path / "base.yaml"
+    base.write_text(
+        "command: [python, main.py]\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: mlp\n"
+        "    params:\n"
+        "      hidden: 128\n"
+        "      dropout: 0.2\n"
+        "  optimizer:\n"
+        "    variant: adam\n"
+        "    params:\n"
+        "      lr: 0.001\n"
+        "      weight_decay: 0.0\n"
+    )
+
+    mid = tmp_path / "mid.yaml"
+    mid.write_text(
+        "default: base.yaml\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: linear\n"
+        "    params:\n"
+        "      bias: false\n"
+        "  optimizer:\n"
+        "    params:\n"
+        "      lr: 0.0005\n"
+    )
+    res_mid = load_config(mid, cwd=tmp_path)
+    assert res_mid["slots"]["model"] == {"variant": "linear", "params": {"bias": False}}
+    assert res_mid["slots"]["optimizer"] == {
+        "variant": "adam",
+        "params": {"lr": 0.0005, "weight_decay": 0.0},
+    }
+
+    leaf_same = tmp_path / "leaf_same.yaml"
+    leaf_same.write_text(
+        "default: mid.yaml\n"
+        "slots:\n"
+        "  model:\n"
+        "    params:\n"
+        "      bias: true\n"
+    )
+    res_leaf_same = load_config(leaf_same, cwd=tmp_path)
+    assert res_leaf_same["slots"]["model"] == {"variant": "linear", "params": {"bias": True}}
+
+    leaf_switch = tmp_path / "leaf_switch.yaml"
+    leaf_switch.write_text(
+        "default: mid.yaml\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: cnn\n"
+        "    params:\n"
+        "      channels: 32\n"
+    )
+    res_leaf_switch = load_config(leaf_switch, cwd=tmp_path)
+    assert res_leaf_switch["slots"]["model"] == {"variant": "cnn", "params": {"channels": 32}}
+    assert res_leaf_switch["resolved_data"]["slots"]["model"] == {
+        "variant": "cnn",
+        "params": {"channels": 32},
+    }
+    assert frozen_config(res_leaf_switch)["slots"]["model"] == {
+        "variant": "cnn",
+        "params": {"channels": 32},
+    }
+
+
+@pytest.mark.parametrize(("slots_body", "match"), [
+    ("slots: [bad]\n", "slots must be an object"),
+    ("slots:\n  model: bad\n", "slot selection must be an object"),
+    ("slots:\n  model:\n    variant: 123\n", "slot variant"),
+])
+def test_slot_inheritance_preserves_type_validation_errors(tmp_path, slots_body, match):
+    base = tmp_path / "main.yaml"
+    base.write_text(
+        "command: [python, main.py]\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: mlp\n"
+        "    params:\n"
+        "      hidden: 128\n"
+    )
+    child = tmp_path / "child.yaml"
+    child.write_text(f"default: main.yaml\n{slots_body}")
+    with pytest.raises(ValueError, match=match):
+        load_config(child, cwd=tmp_path)

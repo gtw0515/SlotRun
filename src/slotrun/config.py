@@ -156,9 +156,35 @@ def _read_raw_config(path: Path):
 def _deep_merge(base, override):
     result = copy.deepcopy(base)
     for key, value in override.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = _deep_merge(result[key], value)
+        else:
+            result[key] = copy.deepcopy(value)
+    return result
+
+
+def _merge_slots(base_slots, override_slots):
+    result = copy.deepcopy(base_slots)
+    for category, override_selection in override_slots.items():
+        base_selection = result.get(category)
+        if isinstance(override_selection, dict) and isinstance(base_selection, dict):
+            if "variant" in override_selection and override_selection["variant"] != base_selection.get("variant"):
+                result[category] = copy.deepcopy(override_selection)
+            else:
+                result[category] = _deep_merge(base_selection, override_selection)
+        else:
+            result[category] = copy.deepcopy(override_selection)
+    return result
+
+
+def _merge_config(base, override):
+    result = copy.deepcopy(base)
+    for key, value in override.items():
         if key == "default":
             continue
-        if isinstance(value, dict) and isinstance(result.get(key), dict):
+        if key == "slots" and isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = _merge_slots(result[key], value)
+        elif isinstance(value, dict) and isinstance(result.get(key), dict):
             result[key] = _deep_merge(result[key], value)
         else:
             result[key] = copy.deepcopy(value)
@@ -218,7 +244,7 @@ def _resolve_chain(path: Path, *, cwd: Path, seen: set):
         parent_merged, chain = _resolve_chain(parent_path, cwd=cwd, seen=seen)
         # Every default target must itself be a complete, valid experiment.
         _validate_experiment(parent_merged, cwd=cwd, path=parent_path, raw=chain[-1]["bytes"], chain=chain)
-        merged = _deep_merge(parent_merged, data)
+        merged = _merge_config(parent_merged, data)
     else:
         chain = []
         merged = {key: copy.deepcopy(value) for key, value in data.items() if key != "default"}
