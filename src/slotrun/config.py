@@ -1,4 +1,4 @@
-"""Static experiment configuration, single-parent default inheritance, and JSON validation."""
+"""Static experiment configuration, default inheritance, and JSON validation."""
 import copy
 import json
 import keyword
@@ -236,15 +236,29 @@ def _resolve_chain(path: Path, *, cwd: Path, seen: set):
     path = path.resolve(strict=True)
     if path in seen:
         raise ValueError(f"Cyclic default configuration: {path}")
-    seen.add(path)
+    active = seen | {path}
     data, raw = _read_raw_config(path)
     if "default" in data:
-        parent_ref = string(data["default"], "default")
-        parent_path = (path.parent / parent_ref).resolve(strict=True)
-        parent_merged, chain = _resolve_chain(parent_path, cwd=cwd, seen=seen)
-        # Every default target must itself be a complete, valid experiment.
-        _validate_experiment(parent_merged, cwd=cwd, path=parent_path, raw=chain[-1]["bytes"], chain=chain)
-        merged = _merge_config(parent_merged, data)
+        raw_default = data["default"]
+        if isinstance(raw_default, list):
+            parent_refs = strings(raw_default, "default")
+            if not parent_refs:
+                raise ValueError("default must not be an empty list")
+        else:
+            parent_refs = [string(raw_default, "default")]
+        merged = {}
+        chain = []
+        seen_chain_paths = set()
+        # Earlier entries override later entries, so merge from back to front.
+        for parent_ref in reversed(parent_refs):
+            parent_path = (path.parent / parent_ref).resolve(strict=True)
+            parent_merged, parent_chain = _resolve_chain(parent_path, cwd=cwd, seen=active)
+            merged = _merge_config(merged, parent_merged)
+            for item in parent_chain:
+                if item["path"] not in seen_chain_paths:
+                    seen_chain_paths.add(item["path"])
+                    chain.append(item)
+        merged = _merge_config(merged, data)
     else:
         chain = []
         merged = {key: copy.deepcopy(value) for key, value in data.items() if key != "default"}

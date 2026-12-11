@@ -6,7 +6,7 @@ SlotRun 遵循**约定优于强制**：只要配置中声明了 `command`（以�
 my_project/
 ├── main.py                              # 主入口脚本（根目录仅保留入口脚本）
 ├── experiments/                         # 实验配置目录（嵌套目录表示消融分组）
-│   ├── main.yaml                        # 基线实验配置（完整可独立运行）
+│   ├── main.yaml                        # 基线实验配置（也可再继承 _base.yaml 等不完整基线）
 │   └── ablation/
 │       └── lr_1e4.yaml                  # 消融配置（通过 default: ../main.yaml 继承）
 ├── src/                                 # 业务代码目录
@@ -26,6 +26,6 @@ my_project/
 
 ## 设计要点
 
-1. **配置与继承**：`experiments/main.yaml` 必须自身完整可运行；子实验通过 `default: ../main.yaml` 单亲继承，字典递归键级覆盖，列表与标量整体替换。
+1. **配置与继承**：`experiments/main.yaml` 等入口配置合并后必须完整可运行；子实验通过 `default: ../main.yaml` 单亲继承（父配置可省略 `command` 作为纯参数/环境基线），字典递归键级覆盖，列表与标量整体替换。
 2. **权重与日志分离**：框架元数据与日志收在 `runs/<run_id>/.slotrun/`，大体积 Checkpoint 默认写入 `resource/checkpoints/<run_id>/`，避免在 `runs/` 下维护复杂的嵌套 `.gitignore`。
 3. **插槽默认位置**：`slots_dir` 默认为 `src/slots`，保持业务代码与插槽代码统一归入 `src/`。

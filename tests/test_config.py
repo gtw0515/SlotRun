@@ -54,7 +54,7 @@ def test_single_parent_default_inheritance_and_chain(tmp_path):
     assert "default" not in result["resolved_data"]
 
 
-def test_default_rejects_cycles_and_incomplete_parents(tmp_path):
+def test_default_rejects_cycles_and_allows_incomplete_parents(tmp_path):
     a = tmp_path / "a.yaml"
     b = tmp_path / "b.yaml"
     a.write_text("default: b.yaml\ncommand: [python, main.py]\n")
@@ -63,11 +63,90 @@ def test_default_rejects_cycles_and_incomplete_parents(tmp_path):
         load_config(a, cwd=tmp_path)
 
     incomplete = tmp_path / "incomplete.yaml"
-    incomplete.write_text("params: {lr: 0.001}\n")
-    child = tmp_path / "child.yaml"
-    child.write_text("default: incomplete.yaml\ncommand: [python, main.py]\n")
+    incomplete.write_text(
+        "env:\n"
+        "  CUDA_VISIBLE_DEVICES: '0'\n"
+        "params:\n"
+        "  lr: 0.001\n"
+        "  training:\n"
+        "    bf16: true\n"
+    )
     with pytest.raises(ValueError, match="command"):
-        load_config(child, cwd=tmp_path)
+        load_config(incomplete, cwd=tmp_path)
+
+    child = tmp_path / "child.yaml"
+    child.write_text("default: incomplete.yaml\ncommand: [python, main.py]\nparams: {frames: 32}\n")
+    result = load_config(child, cwd=tmp_path)
+    assert result["command"] == ["python", "main.py"]
+    assert result["env"] == {"CUDA_VISIBLE_DEVICES": "0"}
+    assert result["params"] == {"lr": 0.001, "frames": 32, "training": {"bf16": True}}
+    assert [item["path"] for item in result["config_chain"]] == [incomplete, child]
+
+    still_incomplete = tmp_path / "still_incomplete.yaml"
+    still_incomplete.write_text("default: incomplete.yaml\nparams: {frames: 16}\n")
+    with pytest.raises(ValueError, match="command"):
+        load_config(still_incomplete, cwd=tmp_path)
+
+
+def test_multiple_defaults_earlier_overrides_later(tmp_path):
+    shared = tmp_path / "shared.yaml"
+    shared.write_text(
+        "env:\n"
+        "  SHARED: '1'\n"
+        "  ORDER: shared\n"
+        "params:\n"
+        "  a: 0\n"
+        "  shared_only: true\n"
+    )
+    later = tmp_path / "later.yaml"
+    later.write_text(
+        "default: shared.yaml\n"
+        "command: [python, later.py]\n"
+        "env:\n"
+        "  ORDER: later\n"
+        "  LATER_ONLY: 'yes'\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: mlp\n"
+        "    params:\n"
+        "      hidden: 128\n"
+        "      dropout: 0.2\n"
+        "params:\n"
+        "  a: 1\n"
+        "  b: 2\n"
+    )
+    earlier = tmp_path / "earlier.yaml"
+    earlier.write_text(
+        "default: shared.yaml\n"
+        "env:\n"
+        "  ORDER: earlier\n"
+        "slots:\n"
+        "  model:\n"
+        "    variant: linear\n"
+        "params:\n"
+        "  a: 10\n"
+        "  c: 3\n"
+    )
+    child = tmp_path / "child.yaml"
+    child.write_text(
+        "default:\n"
+        "  - earlier.yaml\n"
+        "  - later.yaml\n"
+        "params:\n"
+        "  d: 4\n"
+    )
+
+    result = load_config(child, cwd=tmp_path)
+    assert result["command"] == ["python", "later.py"]
+    assert result["env"] == {"SHARED": "1", "ORDER": "earlier", "LATER_ONLY": "yes"}
+    assert result["slots"]["model"] == {"variant": "linear", "params": {}}
+    assert result["params"] == {"a": 10, "b": 2, "c": 3, "d": 4, "shared_only": True}
+    assert [item["path"] for item in result["config_chain"]] == [shared, later, earlier, child]
+
+    empty_default = tmp_path / "empty_default.yaml"
+    empty_default.write_text("default: []\ncommand: [python, main.py]\n")
+    with pytest.raises(ValueError, match="empty"):
+        load_config(empty_default, cwd=tmp_path)
 
 
 @pytest.mark.parametrize(("suffix", "body"), [
